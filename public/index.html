@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#F5F5F4">
+<title>打刻集計 - 月次の労働時間を自動算出</title>
+<meta name="description" content="出退勤時刻を入力するだけで、労働時間・残業・深夜割増・給与目安を自動計算。">
+<meta property="og:title" content="打刻集計">
+<meta property="og:description" content="出退勤時刻を入力するだけで、労働時間・残業・深夜割増・給与目安を自動計算。">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#F5F5F4; --surface:#FFFFFF; --surface-2:#EFEEEC; --surface-3:#E7E5E4;
+  --border:#D6D3D1; --border-strong:#A8A29E;
+  --text:#0A0A0A; --text-2:#262626; --dim:#57534E; --dim-2:#78716C;
+  --success:#047857; --danger:#B91C1C; --warning:#B45309;
+  --radius-sm:4px; --radius:6px; --radius-lg:10px;
+  --duration:160ms; --ease:cubic-bezier(0.2,0,0,1);
+  --font-sans:"Inter","Noto Sans JP",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --font-num:"JetBrains Mono","Inter",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --tap:48px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+html,body{background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-0.005em;overscroll-behavior-y:none}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding-top:var(--safe-top);padding-bottom:var(--safe-bottom)}
+button{font-family:inherit;font-size:inherit;cursor:pointer;background:none;border:none;color:inherit}
+input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+.tnum{font-variant-numeric:tabular-nums}
+.app{flex:1;display:flex;flex-direction:column;max-width:680px;width:100%;margin:0 auto;padding:clamp(12px,4vw,20px) clamp(16px,5vw,28px) 64px}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:4px 0 clamp(20px,5vw,32px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:13px;letter-spacing:-0.01em}
+.brand-mark{width:28px;height:28px;border-radius:var(--radius-sm);background:var(--text);color:var(--bg);display:grid;place-items:center;font-size:13px;font-weight:700;font-family:var(--font-num);letter-spacing:-0.02em}
+.brand-meta{font-family:var(--font-mono);font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:0.06em;margin-left:2px}
+.icon-btn{width:var(--tap);height:var(--tap);display:grid;place-items:center;border-radius:var(--radius);color:var(--dim);transition:background var(--duration) var(--ease),color var(--duration) var(--ease);-webkit-tap-highlight-color:transparent}
+.icon-btn:hover{background:var(--surface-2);color:var(--text)}
+.icon-btn:active{background:var(--surface-3)}
+.icon-btn svg{width:18px;height:18px}
+.hero{margin-bottom:clamp(24px,6vw,32px)}
+.hero-eyebrow{font-family:var(--font-mono);font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:0.12em;color:var(--dim);margin-bottom:12px;display:inline-flex;align-items:center;gap:8px}
+.hero-eyebrow::before{content:"";width:18px;height:1px;background:var(--border-strong)}
+.hero h1{font-size:clamp(26px,6.5vw,32px);font-weight:800;letter-spacing:-0.035em;line-height:1.1;margin-bottom:10px}
+.hero p{font-size:clamp(13px,3.6vw,14px);color:var(--dim);max-width:48ch;line-height:1.6}
+.field{margin-bottom:18px}
+.field-label{display:flex;align-items:baseline;justify-content:space-between;font-family:var(--font-mono);font-size:11px;font-weight:500;color:var(--dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.08em}
+.field-hint{font-family:var(--font-mono);font-size:11px;color:var(--dim-2);margin-top:8px}
+.input-wrap{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);transition:border-color var(--duration) var(--ease)}
+.input-wrap:focus-within{border-color:var(--text)}
+.input-wrap input,.input-wrap select{width:100%;height:var(--tap);padding:0 14px;border:none;background:transparent;outline:none;font-size:15px;font-weight:500;font-family:var(--font-sans);letter-spacing:-0.01em}
+.input-wrap.num input{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-weight:600;font-size:16px}
+.textarea{width:100%;min-height:160px;padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-family:var(--font-mono);font-size:13px;line-height:1.55;outline:none;resize:vertical;transition:border-color var(--duration) var(--ease)}
+.textarea:focus{border-color:var(--text)}
+.btn{width:100%;min-height:52px;padding:0 20px;border-radius:var(--radius);font-size:15px;font-weight:600;letter-spacing:-0.01em;display:inline-flex;align-items:center;justify-content:center;gap:10px;transition:background var(--duration) var(--ease),border-color var(--duration) var(--ease),color var(--duration) var(--ease),transform 80ms var(--ease);user-select:none;-webkit-tap-highlight-color:transparent;font-family:var(--font-sans)}
+.btn:active{transform:scale(0.985)}
+.btn:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+.btn-primary{background:var(--text);color:var(--bg)}
+.btn-primary:hover{background:var(--text-2)}
+.btn-secondary{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{background:var(--surface-2);border-color:var(--border-strong)}
+.btn-ghost{background:transparent;color:var(--dim);min-height:40px;font-size:13px}
+.btn-ghost:hover{color:var(--text);background:var(--surface-2)}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn-row-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:clamp(20px,5vw,28px);margin-bottom:16px}
+.card.accent{position:relative;overflow:hidden}
+.card.accent::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:var(--text);opacity:0.3}
+.card-label{font-family:var(--font-mono);font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:0.14em;color:var(--dim);margin-bottom:14px}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.stats-grid.col3{grid-template-columns:repeat(3,1fr)}
+.stats-grid.col4{grid-template-columns:repeat(4,1fr)}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+.stat-label{font-family:var(--font-mono);font-size:10px;color:var(--dim);margin-bottom:4px;font-weight:500;text-transform:uppercase;letter-spacing:0.08em}
+.stat-val{font-family:var(--font-num);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-0.03em;color:var(--text)}
+.stat-val.success{color:var(--success)}
+.stat-val.danger{color:var(--danger)}
+.stat-val.warning{color:var(--warning)}
+.section-title{font-family:var(--font-mono);font-size:11px;font-weight:500;color:var(--dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:10px;padding-top:8px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:var(--radius);font-size:13px;font-weight:500;opacity:0;pointer-events:none;transition:opacity var(--duration) var(--ease),transform var(--duration) var(--ease);z-index:100;font-family:var(--font-sans)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.footer{margin-top:auto;padding-top:24px;font-family:var(--font-mono);font-size:11px;color:var(--dim-2);text-align:center;letter-spacing:0.06em}
+.footer a{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--border)}
+.footer a:hover{color:var(--text);border-color:var(--text)}
+.share-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
+
+.row{display:grid;grid-template-columns:1fr 1fr 1fr 32px;gap:6px;align-items:center}
+.row .input-wrap input{height:42px;padding:0 10px;font-size:14px}
+.row .x{width:32px;height:42px;display:grid;place-items:center;border-radius:var(--radius-sm);color:var(--dim-2);font-family:var(--font-mono)}
+.row .x:hover{background:var(--surface-2);color:var(--danger)}
+
+</style>
+</head>
+<body>
+<div class="app">
+<div class="topbar">
+<div class="brand">
+<div class="brand-mark">時</div>
+<div>打刻集計<div class="brand-meta">TIMECARD / SUMMARY</div></div>
+</div>
+<a href="https://otsu-dev-portal.vercel.app" class="icon-btn" title="ポータルへ" aria-label="ポータル">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+</a>
+</div>
+<div class="hero">
+<div class="hero-eyebrow">WORK / HOURS CALCULATOR</div>
+<h1>今月、自分は<br>いくら働いた？</h1>
+<p>所定時間と時給を設定し、出退勤を入力するだけ。残業1.25倍と深夜0.25倍も自動加算します。</p>
+</div>
+
+<div class="stats-grid col3" style="margin-bottom:18px">
+<div class="stat"><div class="stat-label">勤務日</div><div class="stat-val" id="days">0</div></div>
+<div class="stat"><div class="stat-label">総労働</div><div class="stat-val" id="total">0:00</div></div>
+<div class="stat"><div class="stat-label">残業</div><div class="stat-val warning" id="over">0:00</div></div>
+</div>
+<div class="card accent" style="padding:14px;margin-bottom:14px">
+<div class="card-label" style="margin-bottom:10px">設定</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+<div><div class="field-label" style="margin-bottom:6px">所定時間</div><div class="input-wrap num"><input type="number" id="std" value="8" min="1" max="12" step="0.5"></div></div>
+<div><div class="field-label" style="margin-bottom:6px">休憩(分)</div><div class="input-wrap num"><input type="number" id="brk" value="60" min="0" max="240" step="15"></div></div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+<div><div class="field-label" style="margin-bottom:6px">時給(円)</div><div class="input-wrap num"><input type="number" id="wage" value="2000" min="500" max="20000" step="100"></div></div>
+<div><div class="field-label" style="margin-bottom:6px">深夜開始</div><div class="input-wrap num"><input type="time" id="night" value="22:00"></div></div>
+</div>
+</div>
+<div class="section-title">打刻記録</div>
+<div id="rows" style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px"></div>
+<div class="btn-row" style="margin-bottom:18px">
+<button class="btn btn-secondary" id="addRow">行を追加</button>
+<button class="btn btn-secondary" id="today">本日を追加</button>
+</div>
+<div class="card accent">
+<div class="card-label">給与目安</div>
+<div class="stats-grid">
+<div class="stat"><div class="stat-label">基本</div><div class="stat-val" id="basePay">¥0</div></div>
+<div class="stat"><div class="stat-label">残業(1.25)</div><div class="stat-val warning" id="otPay">¥0</div></div>
+</div>
+<div class="stats-grid" style="margin-top:8px">
+<div class="stat"><div class="stat-label">深夜(0.25)</div><div class="stat-val" id="nightPay">¥0</div></div>
+<div class="stat"><div class="stat-label">合計概算</div><div class="stat-val success" id="totalPay">¥0</div></div>
+</div>
+</div>
+<div class="share-row" style="margin-top:12px">
+<button class="btn btn-ghost" id="reset">全消去</button>
+<button class="btn btn-ghost" id="share">Xで共有</button>
+</div>
+
+<div class="footer">乙＠開発 / otsu_dev — 100本Webアプリチャレンジ #96</div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const $$=s=>document.querySelectorAll(s);
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(()=>t.classList.remove('show'),1800)}
+async function copyText(text){try{await navigator.clipboard.writeText(text);toast('コピーしました');}catch(e){toast('コピーに失敗しました');}}
+function shareX(text,url){const u='https://twitter.com/intent/tweet?text='+encodeURIComponent(text)+(url?'&url='+encodeURIComponent(url):'');window.open(u,'_blank','noopener');}
+
+const KEY='timecard-v1';
+let entries=JSON.parse(localStorage.getItem(KEY)||'[]');
+const cfg=()=>JSON.parse(localStorage.getItem(KEY+':cfg')||'{}');
+const saveCfg=()=>localStorage.setItem(KEY+':cfg',JSON.stringify({std:$('#std').value,brk:$('#brk').value,wage:$('#wage').value,night:$('#night').value}));
+const c=cfg();if(c.std)$('#std').value=c.std;if(c.brk)$('#brk').value=c.brk;if(c.wage)$('#wage').value=c.wage;if(c.night)$('#night').value=c.night;
+function save(){localStorage.setItem(KEY,JSON.stringify(entries));}
+function fmtH(min){const h=Math.floor(min/60),m=Math.round(min%60);return h+':'+String(m).padStart(2,'0');}
+function diffMin(s,e){if(!s||!e)return 0;const[sh,sm]=s.split(':').map(Number);const[eh,em]=e.split(':').map(Number);let d=(eh*60+em)-(sh*60+sm);if(d<0)d+=24*60;return d;}
+function nightMin(s,e,nightStart){
+  if(!s||!e)return 0;
+  const[nh,nm]=nightStart.split(':').map(Number);
+  const ns=nh*60+nm;
+  const[sh,sm]=s.split(':').map(Number);const[eh,em]=e.split(':').map(Number);
+  let st=sh*60+sm,en=eh*60+em;if(en<=st)en+=24*60;
+  let total=0;
+  const ranges=[[ns,24*60+5*60]];
+  for(const[a,b]of ranges){
+    const ov=Math.max(0,Math.min(en,b)-Math.max(st,a));
+    total+=ov;
+  }
+  return total;
+}
+function render(){
+  const wrap=$('#rows');wrap.innerHTML='';
+  entries.forEach((e,i)=>{
+    const r=document.createElement('div');r.className='row';
+    r.innerHTML=`<div class="input-wrap"><input type="date" value="${e.d||''}" data-i="${i}" data-k="d"></div>
+    <div class="input-wrap"><input type="time" value="${e.s||''}" data-i="${i}" data-k="s"></div>
+    <div class="input-wrap"><input type="time" value="${e.e||''}" data-i="${i}" data-k="e"></div>
+    <button class="x" data-rm="${i}">×</button>`;
+    wrap.appendChild(r);
+  });
+  wrap.querySelectorAll('input').forEach(inp=>inp.oninput=()=>{const i=+inp.dataset.i;entries[i][inp.dataset.k]=inp.value;save();calc();});
+  wrap.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{entries.splice(+b.dataset.rm,1);save();render();calc();});
+  calc();
+}
+function calc(){
+  const std=parseFloat($('#std').value)||8;
+  const brk=parseFloat($('#brk').value)||0;
+  const wage=parseFloat($('#wage').value)||0;
+  const night=$('#night').value||'22:00';
+  let totMin=0,otMin=0,niMin=0,days=0;
+  entries.forEach(e=>{
+    if(!e.s||!e.e)return;
+    const work=Math.max(0,diffMin(e.s,e.e)-brk);
+    if(work>0)days++;
+    totMin+=work;
+    const stdMin=std*60;
+    if(work>stdMin) otMin+=work-stdMin;
+    niMin+=nightMin(e.s,e.e,night);
+  });
+  $('#days').textContent=days;
+  $('#total').textContent=fmtH(totMin);
+  $('#over').textContent=fmtH(otMin);
+  const base=Math.round((totMin-otMin)/60*wage);
+  const ot=Math.round(otMin/60*wage*1.25);
+  const ni=Math.round(niMin/60*wage*0.25);
+  $('#basePay').textContent='¥'+base.toLocaleString();
+  $('#otPay').textContent='¥'+ot.toLocaleString();
+  $('#nightPay').textContent='¥'+ni.toLocaleString();
+  $('#totalPay').textContent='¥'+(base+ot+ni).toLocaleString();
+  saveCfg();
+}
+$('#addRow').onclick=()=>{entries.push({d:'',s:'',e:''});save();render();};
+$('#today').onclick=()=>{const t=new Date().toISOString().slice(0,10);entries.push({d:t,s:'09:00',e:'18:00'});save();render();};
+$('#reset').onclick=()=>{if(!confirm('全打刻を削除しますか？'))return;entries=[];save();render();};
+$('#share').onclick=()=>shareX(`今月 ${$('#days').textContent}日 / 総労働 ${$('#total').textContent} / 残業 ${$('#over').textContent} #乙開発`,'https://timecard-summary.vercel.app');
+['#std','#brk','#wage','#night'].forEach(s=>$(s).addEventListener('input',calc));
+if(entries.length===0){entries.push({d:new Date().toISOString().slice(0,10),s:'09:00',e:'18:00'});}
+render();
+
+</script>
+</body>
+</html>

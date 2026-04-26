@@ -1,0 +1,9 @@
+{
+  "name": "timecard-summary",
+  "version": "1.0.0",
+  "description": "出退勤時刻を入力するだけで、労働時間・残業・深夜割増・給与目安を自動計算。",
+  "scripts": {
+    "dev": "npx serve public",
+    "start": "npx serve public"
+  }
+}
